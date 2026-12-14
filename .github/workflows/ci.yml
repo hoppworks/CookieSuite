@@ -24,7 +24,7 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bats shellcheck
+          sudo apt-get install -y --no-install-recommends bats jq shellcheck
           npm ci
       - name: Guardrails
         run: ./scripts/guardrails.sh

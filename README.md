@@ -4,7 +4,7 @@ CookieSuite verwaltet Keksproduktion mit Name, Menge und Produktionsdatum. Die O
 
 ## Lokal starten
 
-Du brauchst Docker Engine 28 oder neuer, Docker Compose, Git und OpenSSL. Für die automatisierten Tests kommen Node.js ab 22.12, npm, Bats, ShellCheck und Gitleaks dazu.
+Du brauchst Docker Engine 28 oder neuer, Docker Compose, Git, curl und OpenSSL. Für die automatisierten Tests kommen Node.js ab 22.12, npm, Bats, jq, ShellCheck und Gitleaks dazu.
 
 Lege die Laufzeitkonfiguration einmalig außerhalb des Checkouts an. Verwende für Änderungen und Neustarts dieselbe Datei, damit App-Schlüssel und Datenbankzugang zum Volume passen.
 
