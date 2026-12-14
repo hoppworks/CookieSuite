@@ -55,6 +55,18 @@ Für diese Erstinstallation liegt der Rückweg in `/srv/cookiecraft/rollback-tar
 
 Prüfe von außen Weiterleitung, unveränderten Pfad, Hostname und Zertifikatskette mit regulärer Zertifikatsprüfung. Die öffentliche HTTPS-Oberfläche liefert HTTP 200 ohne Zugangsdaten. Für eine Team-Demo mit Basic Auth erwartet die anonyme Gegenprobe HTTP 401. Prüfe nach erfolgreichem Seitenaufruf das HTTPS-Formularziel, das Anlegen eines Kekses, Reload, eine frische Sitzung und genau eine Benachrichtigung für `ADMIN_MAIL` im internen Mailpit. Prüfe den Erneuerungstimer und `certbot renew --dry-run` für das Zertifikat. Falls Proxy oder TLS fehlschlagen, stelle den gesicherten VHost wieder her, prüfe die Syntax und lade erst danach erneut. [Certbot-Erneuerung](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates)
 
+## Host-Firewall
+
+`cookiecraft-firewall.service` ist auf dem Ziel für den Systemstart aktiviert. Seine nftables-Tabelle `inet cookiecraft_input` filtert eingehenden IPv4- und IPv6-Verkehr. Neue TCP-Verbindungen sind auf SSH 22, HTTP 80 und HTTPS 443 begrenzt. Antworten für DHCPv4 auf der Internet-Schnittstelle und der erforderliche IP-Kontrollverkehr bleiben erlaubt. Docker verwaltet seine Weiterleitungsregeln in eigenen Tabellen. Der Compose-Stack veröffentlicht keine Container-Ports.
+
+```bash
+systemctl is-enabled cookiecraft-firewall.service
+systemctl is-active cookiecraft-firewall.service
+sudo nft list table inet cookiecraft_input
+```
+
+Die Regeln liegen in `/etc/cookiecraft-firewall.nft`. Der Dienst prüft die Syntax und ersetzt seine eigene Tabelle beim Reload atomar. Halte vor einer Änderung eine SSH-Sitzung offen und aktiviere den vereinbarten zeitgesteuerten Rückweg. Prüfe danach von außen die Schlüsselanmeldung in einer neuen Sitzung, HTTP und HTTPS sowie den internen App-Zugriff. Beende den Rückweg erst nach diesen Gegenproben. [nftables · Atomare Regeländerung](https://wiki.nftables.org/wiki-nftables/index.php/Atomic_rule_replacement)
+
 ## Betriebskontrolle
 
 | Prüfung | Ort und Reaktion bei Fehler |
