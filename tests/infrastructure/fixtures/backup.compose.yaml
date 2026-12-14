@@ -1,0 +1,12 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cookies_backup_test
+      POSTGRES_USER: cookiecraft_test
+      POSTGRES_PASSWORD: local-test-only
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U cookiecraft_test -d cookies_backup_test']
+      interval: 1s
+      timeout: 3s
+      retries: 20
