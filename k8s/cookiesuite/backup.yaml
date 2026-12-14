@@ -48,9 +48,12 @@ spec:
                   pending=$(mktemp /backup/.pending.XXXXXX)
                   trap 'rm -f -- "$pending"' EXIT
                   pg_dump --no-password --format=custom --file="$pending"
-                  pg_restore --list "$pending" >/dev/null
-                  mv -- "$pending" "/backup/cookiesuite-$(date -u +%Y%m%dT%H%M%SZ).dump"
-                  find /backup -maxdepth 1 -type f -name 'cookiesuite-*.dump' -mtime +13 -delete
+                  pg_restore --exit-on-error --file=/dev/null "$pending"
+                  # Publish atomically and fail if another job used the same timestamp.
+                  ln -T -- "$pending" "/backup/cookiesuite-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  find /backup -maxdepth 1 -type f -size +0c \
+                    -name 'cookiesuite-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump' \
+                    -mtime +13 -delete
               env:
                 - name: PGHOST
                   value: postgres
