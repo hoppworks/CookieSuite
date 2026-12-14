@@ -1,0 +1,42 @@
+name: CookieSuite CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bats shellcheck
+          npm ci
+      - name: Guardrails
+        run: ./scripts/guardrails.sh
+      - name: Build once from the lockfiles
+        run: ./scripts/test-stack.sh build
+      - name: PHPUnit against isolated PostgreSQL
+        run: ./scripts/test-stack.sh feature
+      - name: Install Chromium for the locked Playwright version
+        run: npx playwright install --with-deps chromium
+      - name: Playwright against the runtime image
+        run: ./scripts/test-stack.sh browser
+      - name: Compose, backup, restore and proxy verification
+        env:
+          COOKIECRAFT_IMAGE: cookiecraft:verification
+        run: bats --print-output-on-failure tests/infrastructure

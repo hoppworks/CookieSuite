@@ -52,7 +52,7 @@ services:
       SESSION_DRIVER: array
       MAIL_MAILER: array
     user: www-data
-    command: ['vendor/bin/phpunit', '--do-not-cache-result']
+    command: ['vendor/bin/phpunit', '--do-not-record-test-run-history']
 
   db-smtp-failure:
     <<: *test-db

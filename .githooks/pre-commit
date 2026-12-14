@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+git diff --cached --check
+git diff --cached --name-only --diff-filter=ACMR -z | while IFS= read -r -d '' path; do
+    case "$path" in
+        *.bats) git show ":$path" | shellcheck --shell=bash - ;;
+        *.sh|.githooks/pre-commit)
+            # Read the staged content, even when the file has unstaged edits.
+            git show ":$path" | shellcheck -
+            ;;
+    esac
+done
+gitleaks git --pre-commit --staged --redact

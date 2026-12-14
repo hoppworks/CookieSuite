@@ -3,10 +3,11 @@
 setup() {
     root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     compose=(docker compose --env-file /dev/null --project-name "cookiecraft-container-$$-${BATS_TEST_NUMBER}" -f "$root/compose.yaml")
-    export APP_KEY="base64:$(openssl rand -base64 32)"
+    APP_KEY="base64:$(openssl rand -base64 32)"
+    POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+    export APP_KEY POSTGRES_PASSWORD
     export APP_URL=http://127.0.0.1:8080 APP_PORT=0 MAILPIT_PORT=0
     export POSTGRES_DB=cookiecraft_container_test POSTGRES_USER=container_test
-    export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
     export ADMIN_MAIL=admin@example.test
 }
 
@@ -66,6 +67,7 @@ http_status() {
     [ "$output" = 500 ]
 
     # Confirm the target database before running migrations in this test project.
+    # shellcheck disable=SC2016
     run "${compose[@]}" exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -At --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --command "SELECT current_database()"'
     [ "$status" -eq 0 ]
     [ "$output" = "$POSTGRES_DB" ]
