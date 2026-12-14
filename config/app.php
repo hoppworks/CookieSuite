@@ -15,7 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
-    'admin_email' => env('ADMIN_MAIL', 'test@test.com'),
+    // The operator supplies the only recipient for creation notifications.
+    'admin_email' => env('ADMIN_MAIL'),
 
     /*
     |--------------------------------------------------------------------------

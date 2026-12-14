@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Mail\CookieCreated;
 use App\Models\Cookie;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class CookieController extends Controller
 {
-    // Show all cookies
+    // Read the current production records for every visit to the list.
     public function index()
     {
         $cookies = Cookie::all();
@@ -31,13 +34,24 @@ class CookieController extends Controller
             'production_date' => 'required|date',
         ]);
 
+        $recipient = config('app.admin_email');
+        if (! is_string($recipient) || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException('ADMIN_MAIL must contain one valid email address.');
+        }
+
         $cookie = Cookie::create($request->all());
 
-        Mail::to(
-            config('app.admin_email')
-        )->send(new CookieCreated($cookie));
+        $redirect = redirect()->route('cookies.index')->with('success', 'Cookie created successfully.');
 
-        return redirect()->route('cookies.index')->with('success', 'Cookie created successfully.');
+        try {
+            Mail::to($recipient)->send(new CookieCreated($cookie));
+        } catch (TransportExceptionInterface) {
+            // The cookie is already saved. Retrying the request can create a duplicate.
+            Log::warning('Cookie notification email could not be sent.', ['cookie_id' => $cookie->getKey()]);
+            $redirect->with('warning', 'The notification email could not be sent.');
+        }
+
+        return $redirect;
     }
 
     // Show a single cookie
