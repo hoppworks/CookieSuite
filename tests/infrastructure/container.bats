@@ -8,7 +8,7 @@ setup() {
     export APP_KEY POSTGRES_PASSWORD
     export APP_URL=http://127.0.0.1:8080 APP_PORT=0 MAILPIT_PORT=0
     export POSTGRES_DB=cookiecraft_container_test POSTGRES_USER=container_test
-    export ADMIN_MAIL=admin@example.test
+    export ADMIN_MAIL=admin@example.test MAIL_FROM_ADDRESS=cookies@example.test
 }
 
 teardown() {
@@ -22,6 +22,15 @@ teardown() {
 
 http_status() {
     curl --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' "$@"
+}
+
+@test "The Compose test fixture keeps mail addresses reserved" {
+    local config
+    config=$("${compose[@]}" config --format json)
+    jq -e '
+        .services.app.environment as $mail |
+        $mail.ADMIN_MAIL == "admin@example.test" and $mail.MAIL_FROM_ADDRESS == "cookies@example.test"
+    ' >/dev/null <<<"$config"
 }
 
 @test "Compose publishes only the loopback web and inbox ports and persists PostgreSQL" {

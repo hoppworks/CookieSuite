@@ -15,7 +15,7 @@ APP_KEY="base64:$(openssl rand -base64 32)"
 POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 export APP_KEY POSTGRES_PASSWORD
 export APP_URL=http://127.0.0.1 APP_PORT=0 MAILPIT_PORT=0 SMTP_FAILURE_PORT=0
-export TRUSTED_PROXIES='' ADMIN_MAIL=admin@example.test
+export TRUSTED_PROXIES='' ADMIN_MAIL=admin@example.test MAIL_FROM_ADDRESS=cookies@example.test
 export POSTGRES_DB=cookiecraft_browser_test POSTGRES_USER=cookiecraft_test
 export COOKIECRAFT_IMAGE="${COOKIECRAFT_IMAGE:-cookiecraft:verification}"
 export COOKIECRAFT_TEST_IMAGE="${COOKIECRAFT_TEST_IMAGE:-cookiecraft:phpunit-verification}"

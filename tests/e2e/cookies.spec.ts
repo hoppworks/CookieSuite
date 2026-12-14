@@ -103,3 +103,42 @@ test('a missing quantity blocks submission and leaves PostgreSQL and Mailpit unc
     expect((await mailpitMessages(request)).total).toBe(before.total);
     expect(submissions).toEqual([]);
 });
+
+test('rejects a submitted fractional quantity without storing a cookie or sending mail', async ({ browser, page, request }) => {
+    const origin = localOrigin('PLAYWRIGHT_BASE_URL');
+    const name = `Bruchmenge ${randomUUID()}`;
+    expect((await page.goto(`${origin}/`))?.status()).toBe(200);
+    const rowsBefore = await page.getByRole('table').getByRole('row').allTextContents();
+    const mailBefore = (await mailpitMessages(request)).total;
+
+    await fillCreateForm(page, origin, name, '1.5');
+    // Let the browser send the fraction through the real form.
+    await page.getByLabel('Quantity', { exact: true }).evaluate((input: HTMLInputElement) => {
+        input.step = 'any';
+    });
+    const [post] = await Promise.all([
+        page.waitForRequest(request => request.method() === 'POST' && request.url() === `${origin}/cookies`),
+        page.getByRole('button', { name: 'Create', exact: true }).click(),
+    ]);
+    const fields = new URLSearchParams(post.postData() ?? '');
+    expect(fields.get('name')).toBe(name);
+    expect(fields.get('quantity')).toBe('1.5');
+    const response = await post.response();
+    expect(response?.status()).toBe(302);
+    await expect(page).toHaveURL(`${origin}/cookies/create`);
+    expect(await response?.headerValue('location')).toBe(`${origin}/cookies/create`);
+    await expect(page.getByText('Cookie created successfully.', { exact: true })).toHaveCount(0);
+
+    const fresh = await browser.newContext();
+    try {
+        const otherPage = await fresh.newPage();
+        expect((await otherPage.goto(`${origin}/`))?.status()).toBe(200);
+        expect(await otherPage.getByRole('table').getByRole('row').allTextContents()).toEqual(rowsBefore);
+        await expect(cookieRow(otherPage, name)).toHaveCount(0);
+    } finally {
+        await fresh.close();
+    }
+
+    expect((await mailpitMessages(request)).total).toBe(mailBefore);
+    expect((await mailpitMessages(request, name)).messages_count).toBe(0);
+});

@@ -75,8 +75,9 @@ export async function expectNotification(request: APIRequestContext, name: strin
     const origin = localOrigin('PLAYWRIGHT_MAILPIT_URL');
     const response = await request.get(`${origin}/api/v1/message/${encodeURIComponent(messages[0].ID)}`, { maxRedirects: 0 });
     await expect(response).toBeOK();
-    const mail: { Subject: string; To: { Address: string }[]; HTML: string } = await response.json();
+    const mail: { Subject: string; From: { Address: string }; To: { Address: string }[]; HTML: string } = await response.json();
     expect(mail.Subject).toBe('New Cookie Created');
+    expect(mail.From.Address === 'cookies@example.test', 'Mailpit receives mail from the reserved test sender').toBe(true);
     expect(mail.To.map(recipient => recipient.Address)).toEqual(['admin@example.test']);
     expect(mail.HTML).toContain(`<strong>Cookie Name:</strong> ${name}</p>`);
     expect(mail.HTML).toContain('<strong>Quantity:</strong> 42</p>');
