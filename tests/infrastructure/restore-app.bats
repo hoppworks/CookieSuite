@@ -58,6 +58,7 @@ create_cookie() {
     source_url="http://$source_address"
     cookie_in_dump='Restore probe inside backup'
     cookie_after_dump='Restore probe after backup'
+    cookie_after_restore='Restore probe written on restored app'
 
     create_cookie "$source_url" "$cookie_in_dump"
     # Keep HTML, cookies and form tokens out of the Bats diagnostic output.
@@ -79,7 +80,18 @@ create_cookie() {
     # Docker has published the port while Apache can still be starting.
     request --retry 20 --retry-all-errors --retry-delay 1 --retry-max-time 30 \
         --output /dev/null "http://$restore_address/up"
-    restored=$(request "http://$restore_address/")
+    restore_url="http://$restore_address"
+    restored=$(request "$restore_url/")
     [[ "$restored" == *"<td>$cookie_in_dump</td>"* && "$restored" != *"$cookie_after_dump"* ]]
     [[ "$restored" == *'<td>42</td>'* && "$restored" == *'<td>2026-12-14</td>'* ]]
+    [[ "$restored" != *"$cookie_after_restore"* ]]
+
+    create_cookie "$restore_url" "$cookie_after_restore"
+    # Each GET without a cookie jar uses a fresh session.
+    restored_after=$(request "$restore_url/")
+    [[ "$restored_after" == *"<td>$cookie_in_dump</td>"* && "$restored_after" == *"<td>$cookie_after_restore</td>"* ]]
+    [[ "$restored_after" != *"$cookie_after_dump"* ]]
+    source_final=$(request "$source_url/")
+    [[ "$source_final" == *"<td>$cookie_in_dump</td>"* && "$source_final" == *"<td>$cookie_after_dump</td>"* ]]
+    [[ "$source_final" != *"$cookie_after_restore"* ]]
 }
