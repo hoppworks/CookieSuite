@@ -3,15 +3,45 @@ kind: Ingress
 metadata:
   name: grafana
   namespace: cookiecraft-monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
 spec:
   ingressClassName: public
+  tls:
+    - hosts: [grafana.cookiecraft.bizfactory.tech]
+      secretName: grafana-tls
   rules:
     - host: grafana.cookiecraft.bizfactory.tech
       http:
         paths:
-          # The administrator UI is available through Kubernetes port-forward.
           - path: /api/health
             pathType: Exact
+            backend:
+              service:
+                name: grafana
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ui
+  namespace: cookiecraft-monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Replace the reserved example address with the approved team CIDRs on deployment.
+    nginx.ingress.kubernetes.io/whitelist-source-range: 192.0.2.1/32
+spec:
+  ingressClassName: public
+  tls:
+    - hosts: [grafana.cookiecraft.bizfactory.tech]
+      secretName: grafana-tls
+  rules:
+    - host: grafana.cookiecraft.bizfactory.tech
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
             backend:
               service:
                 name: grafana
