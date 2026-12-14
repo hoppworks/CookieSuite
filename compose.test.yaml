@@ -1,0 +1,83 @@
+x-test-db: &test-db
+  image: postgres:16-alpine
+  # Test databases are separate from the persistent browser database.
+  tmpfs:
+    - /var/lib/postgresql/data
+  healthcheck:
+    test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+    interval: 2s
+    timeout: 3s
+    retries: 20
+
+x-test-db-credentials: &test-db-credentials
+  POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+x-test-app: &test-app
+  APP_DEBUG: 'false'
+  APP_KEY: ${APP_KEY:?Set APP_KEY}
+  DB_CONNECTION: pgsql
+  DB_PORT: '5432'
+  DB_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  ADMIN_MAIL: admin@example.test
+  LOG_CHANNEL: stderr
+
+services:
+  db-phpunit:
+    <<: *test-db
+    profiles: [phpunit]
+    environment:
+      <<: *test-db-credentials
+      POSTGRES_DB: cookiecraft_phpunit_test
+
+  phpunit:
+    profiles: [phpunit]
+    image: ${COOKIECRAFT_TEST_IMAGE:-cookiecraft:test}
+    build:
+      context: .
+      target: test
+      args:
+        PHP_VERSION: ${COOKIECRAFT_BUILD_PHP_VERSION:-8.4}
+    pull_policy: never
+    depends_on:
+      db-phpunit:
+        condition: service_healthy
+    environment:
+      <<: *test-app
+      APP_ENV: testing
+      DB_HOST: db-phpunit
+      DB_DATABASE: cookiecraft_phpunit_test
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      MAIL_MAILER: array
+    user: www-data
+    command: ['vendor/bin/phpunit', '--do-not-cache-result']
+
+  db-smtp-failure:
+    <<: *test-db
+    profiles: [smtp-failure]
+    environment:
+      <<: *test-db-credentials
+      POSTGRES_DB: cookiecraft_smtp_failure_test
+
+  app-smtp-failure:
+    profiles: [smtp-failure]
+    image: ${COOKIECRAFT_IMAGE:-cookiecraft:local}
+    pull_policy: never
+    depends_on:
+      db-smtp-failure:
+        condition: service_healthy
+    environment:
+      <<: *test-app
+      APP_ENV: production
+      DB_HOST: db-smtp-failure
+      DB_DATABASE: cookiecraft_smtp_failure_test
+      MAIL_MAILER: smtp
+      # An unused port on this container reliably refuses SMTP and cannot reach any mail host.
+      MAIL_HOST: 127.0.0.1
+      MAIL_PORT: '1'
+      MAIL_FROM_ADDRESS: cookies@example.test
+    ports:
+      - '127.0.0.1:${SMTP_FAILURE_PORT:-0}:80'
+    networks: [default, web]

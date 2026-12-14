@@ -7,7 +7,11 @@ x-logging: &bounded-logs
 services:
   app:
     image: ${COOKIECRAFT_IMAGE:-cookiecraft:local}
-    build: .
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${COOKIECRAFT_BUILD_PHP_VERSION:-8.4}
+    pull_policy: never
     restart: unless-stopped
     depends_on:
       db:

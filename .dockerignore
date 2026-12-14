@@ -1,0 +1,35 @@
+# Allowlist the inputs consumed by the application and its build stages.
+**
+!Dockerfile
+!artisan
+!composer.json
+!composer.lock
+!package.json
+!package-lock.json
+!vite.config.js
+!phpunit.xml
+!app/**/*.php
+!bootstrap/*.php
+!config/*.php
+!database/**/*.php
+!docker/apache.conf
+!docker/entrypoint.sh
+!public/.htaccess
+!public/favicon.ico
+!public/index.php
+!public/robots.txt
+!public/css/*.css
+!resources/**/*.blade.php
+!resources/**/*.css
+!resources/**/*.js
+!routes/*.php
+!tests/**/*.php
+
+# Runtime secrets, logs and generated artifacts must never enter a layer.
+**/.env*
+**/auth.json
+**/*.key
+**/*.pem
+**/*.log
+bootstrap/cache/**
+public/build/**
