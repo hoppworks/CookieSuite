@@ -154,3 +154,33 @@ http_status() {
     [ "$status" -eq 1 ]
     [ "$output" = 'Missing required runtime setting: ADMIN_MAIL' ]
 }
+
+@test "The host overlay leaves app and inbox reachable only on the private bridge" {
+    run "${compose[@]}" -f "$root/compose.host.yaml" config --format json
+    [ "$status" -eq 0 ]
+    jq -e '
+        .services | all(.[]; (.ports // [] | length) == 0)
+    ' >/dev/null <<<"$output"
+    jq -e '
+        .services.app as $app | .services.mailpit as $mailpit |
+        ($app.networks | keys == ["default", "web"]) and
+        ($mailpit.networks | keys == ["web"]) and
+        $app.build == null and $app.pull_policy == "never" and
+        $app.networks.web.ipv4_address == "172.30.177.2" and
+        $mailpit.networks.web.ipv4_address == "172.30.177.3" and
+        $app.environment.TRUSTED_PROXIES == "172.30.177.1" and
+        .networks.default.internal == true and .networks.web.internal == true and
+        .networks.web.ipam.config == [{subnet: "172.30.177.0/29", gateway: "172.30.177.1"}]
+    ' >/dev/null <<<"$output"
+}
+
+@test "A host one-off task joins only the database network" {
+    run "${compose[@]}" -f "$root/compose.host.yaml" -f "$root/compose.host.task.yaml" config --format json
+    [ "$status" -eq 0 ]
+    jq -e '
+        .services.app as $app |
+        ($app.networks | keys == ["default"]) and
+        ($app.ports // [] | length == 0) and
+        $app.environment.DB_HOST == "db" and .networks.default.internal == true
+    ' >/dev/null <<<"$output"
+}

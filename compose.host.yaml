@@ -1,0 +1,26 @@
+services:
+  app:
+    # Host Nginx reaches the app directly on the bridge without Docker port publishing.
+    ports: !reset []
+    # The host runs the verified image provided by the release.
+    build: !reset null
+    environment:
+      TRUSTED_PROXIES: '172.30.177.1'
+    networks:
+      default: {}
+      web:
+        ipv4_address: '172.30.177.2'
+
+  mailpit:
+    ports: !reset []
+    networks:
+      web:
+        ipv4_address: '172.30.177.3'
+
+networks:
+  web:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.177.0/29
+          gateway: 172.30.177.1

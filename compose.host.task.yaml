@@ -1,0 +1,5 @@
+services:
+  app:
+    # One-off commands need PostgreSQL, leaving the web address with the running app.
+    networks: !override
+      default: {}
