@@ -77,3 +77,38 @@ Die Regeln liegen in `/etc/cookiecraft-firewall.nft`. Der Dienst prüft die Synt
 | TLS | Prüfe Timer und Dienststatus sowie die Laufzeit des von der Domain gelieferten Zertifikats. Bei Fehler prüft das Team die Challenge, die Domainauflösung und den Certbot-Dienstlog. |
 
 Die lokale Fehlerinjektion und der Restore laufen in getrennten Testumgebungen. Für ausgehende Benachrichtigungen verwende den freigegebenen internen Überwachungsweg des Teams.
+
+## MicroK8s
+
+Die Manifeste für CookieSuite und das Monitoring liegen in [k8s](../k8s). Arbeite mit dem vorgesehenen Clusterkontext und prüfe Node, Architektur, StorageClass und freie Kapazität. Die PostgreSQL- und Monitoring-Claims verwenden `microk8s-hostpath`. Setze die Rückgewinnungsrichtlinie der gebundenen PVs für PostgreSQL, Sicherungen, Grafana und Prometheus auf `Retain`. Hostpath bleibt an seinen Node gebunden und erzwingt die Claim-Größe nicht. [MicroK8s-Hostpath](https://canonical.com/microk8s/docs/addon-hostpath-storage)
+
+### CookieSuite starten und aktualisieren
+
+1. Lege den Namespace aus `cookiesuite/namespace.yaml` an. Prüfe den Namespace vorab und die übrigen Dateien anschließend mit `kubectl apply --dry-run=server --validate=strict -f DATEI`. Stelle getrennt die Secrets `app-key` (`APP_KEY`), `postgres-auth` (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`) und `postgres-bootstrap` (`POSTGRES_PASSWORD`) bereit. Verwende geschützte Eingaben außerhalb des Checkouts. Halte den App-Schlüssel über alle Replikate und Updates stabil. PostgreSQL legt den Anwendungs-Owner bei leerem Datenvolume an. Für eine Passwortrotation muss zusätzlich die Datenbankrolle geändert werden.
+2. Lade das freigegebene AMD64-App-Image in den MicroK8s-Image-Store jedes vorgesehenen Nodes. Vergleiche vorab die Archivprüfsumme und danach den Konfigurationsdigest. App und Migration verwenden dieselbe lokale Image-Referenz mit `imagePullPolicy: Never`.
+3. Wende `cookiesuite/backend.yaml` an. Warte mit `kubectl -n cookiesuite rollout status statefulset/postgres` und `kubectl -n cookiesuite rollout status deployment/mailpit` auf das Backend. Verifiziere serverseitig die eigene Datenbank. Starte `cookiesuite/migrate.yaml` und prüfe `kubectl -n cookiesuite wait --for=condition=complete job/migrate --timeout=10m`. Rolle anschließend `cookiesuite/app.yaml` aus und warte auf zwei bereite Replikate.
+4. Leite mit `kubectl -n cookiesuite port-forward svc/app 8080:80` und separat mit `kubectl -n cookiesuite port-forward svc/mailpit 8025:8025` auf Loopback weiter. Prüfe `./scripts/check-http.sh http://127.0.0.1:8080`. Lege einen gekennzeichneten Keks mit Menge 42 an. Lies ihn in einer frischen Sitzung und kontrolliere genau eine passende Mail. Eine Bruchmenge muss abgewiesen werden. Für den Replica-Wechsel prüfe Pod-UIDs und bereite EndpointSlices.
+
+Bei Updates zuerst sichern und einen Restore belegen. Verwende einen neuen Job-Namen für einen neuen Migrationslauf oder ersetze den abgeschlossenen Job gezielt. Bei kompatiblem Schema kann `kubectl -n cookiesuite rollout undo deployment/app` das vorige Image zurückbringen. Bei inkompatiblem Schema halte Schreiber an und stelle den Dump getrennt wieder her. Beim Rückbau entferne gezielt Deployments, Services und Jobs. Erhalte Namespace und Claims, bis über die Daten entschieden wurde.
+
+### PostgreSQL sichern und wiederherstellen
+
+`cookiesuite/backup.yaml` startet den logischen Dump täglich um 02:15 Uhr UTC. Der CronJob schreibt geprüfte Custom-Archive mit Modus 0600 auf einen eigenen Claim und hält 14 Tage vor. Er kann über `kubectl -n cookiesuite create job --from=cronjob/postgres-backup postgres-backup-check` sofort geprüft werden. Prüfe Jobabschluss und `.status.lastSuccessfulTime` des CronJobs. Ein lokaler Claim schützt bei Datenbankfehlern. Für den Ausfall des Hosts braucht das Team eine separat bereitgestellte, verschlüsselte Kopie und einen geübten Rücktransfer.
+
+Stelle das Archiv in einer frischen Datenbank mit `createdb --template=template0` und `pg_restore --exit-on-error --single-transaction` wieder her. Verwende einen getrennten Namen und die geschützte PostgreSQL-Administrationsverbindung. Prüfe die vorhandenen Datensätze und als Gegenprobe das Fehlen eines Eintrags, der erst nach der Sicherung entstand. Prüfe die bisherige App weiter gegen ihre eigene Datenbank.
+
+### Monitoring und Zugriff
+
+Wende `monitoring/namespace.yaml` an und stelle das Secret `grafana-admin` mit `username`, `password` und einem stabilen `secret-key` bereit. Wende danach `network.yaml`, `metrics.yaml` und `grafana.yaml` aus demselben Verzeichnis an. Sobald beide Deployments bereit sind, wende `ingress.yaml` an. Die Hostregel veröffentlicht [Grafanas Healthcheck](http://grafana.cookiecraft.bizfactory.tech/api/health). Verwende für die Oberfläche eine geschützte Loopback-Verbindung über `kubectl -n cookiecraft-monitoring port-forward svc/grafana 3000:3000`. Auf Server 2 lässt sich diese Verbindung über den Alias `cookieCluster` lokal weiterleiten. Starte das Deployment nach Änderungen an den provisionierten Dateien neu. Rotiere das Grafana-Passwort über die geschützte Grafana-Administration, da das Secret das Passwort nur beim Anlegen der SQLite-Datenbank initialisiert.
+
+Das Dashboard zeigt den verfügbaren Root-Speicher in Bytes und Prozent sowie CPU und RAM. Grafana alarmiert bei weniger als 15 Prozent freiem Root-Speicher über fünf Minuten. Bei einer Warnung prüft die Betriebsbereitschaft zuerst `df -hT /`, den Prometheus-Scrape und die größten belegten Pfade. Die Warnung ist in Grafana sichtbar. Für den Ausfall des einzelnen Nodes braucht das Team einen separaten externen Healthcheck mit freigegebenem Benachrichtigungskanal.
+
+`cookiesuite/mac-reader.yaml` gewährt dem Mac-Reader `get` und `list` für Pods im Namespace `cookiesuite`. Voraussetzung ist wirksames RBAC. Verwende eine separate Kubeconfig mit geprüfter API-Adresse und Cluster-CA sowie einem zeitlich begrenzten ServiceAccount-Token. Prüfe Berechtigungen nach der Einrichtung mit `kubectl auth can-i`. Zum Widerruf lösche die RoleBinding und bei Bedarf den ServiceAccount. [Direkter MicroK8s-Zugriff](https://canonical.com/microk8s/docs/services-and-ports)
+
+Auf dem eingerichteten Mac lautet der direkte Aufruf
+
+```bash
+access_dir="$HOME/.config/cookiecraft/microk8s"
+"$access_dir/bin/kubectl" --kubeconfig "$access_dir/reader.kubeconfig" \
+    --context cookiecluster-cookiesuite get pods
+```

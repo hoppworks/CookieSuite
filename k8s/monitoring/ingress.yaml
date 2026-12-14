@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: cookiecraft-monitoring
+spec:
+  ingressClassName: public
+  rules:
+    - host: grafana.cookiecraft.bizfactory.tech
+      http:
+        paths:
+          # The administrator UI is available through Kubernetes port-forward.
+          - path: /api/health
+            pathType: Exact
+            backend:
+              service:
+                name: grafana
+                port:
+                  name: http

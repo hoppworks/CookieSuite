@@ -22,3 +22,11 @@ yarn-error.log
 /.idea
 /.vscode
 /test-results/
+/playwright-report/
+.kube/
+kubeconfig
+*.kubeconfig
+*.env
+*.log
+*.tar
+*.sql.gz
