@@ -2,6 +2,17 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
+if ! awk '
+    /^ADMIN_MAIL=/ {
+        entries++
+        populated = populated || $0 != "ADMIN_MAIL="
+    }
+    END { exit entries != 1 || populated }
+' .env.example; then
+    printf 'The checked-in configuration template must leave ADMIN_MAIL empty.\n' >&2
+    exit 1
+fi
+
 # ShellCheck reports the first offending owned script.
 git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' path; do
     case "$path" in
