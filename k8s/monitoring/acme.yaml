@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-acme
+  namespace: cookiecraft-monitoring
+spec:
+  ports:
+    - name: http
+      port: 80
+      targetPort: 18581
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: grafana-acme
+  namespace: cookiecraft-monitoring
+  labels:
+    kubernetes.io/service-name: grafana-acme
+    endpointslice.kubernetes.io/managed-by: cookiecraft
+addressType: IPv4
+ports:
+  - name: http
+    protocol: TCP
+    port: 18581
+endpoints:
+  # Replace the reserved example address with the node's private Certbot bind address.
+  - addresses: [192.0.2.2]
+    conditions:
+      ready: true
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-acme
+  namespace: cookiecraft-monitoring
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: public
+  rules:
+    - host: grafana.cookiecraft.bizfactory.tech
+      http:
+        paths:
+          - path: /.well-known/acme-challenge
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana-acme
+                port:
+                  name: http
