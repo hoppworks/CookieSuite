@@ -47,6 +47,8 @@ docker port "$restore_app" 80/tcp
 
 Vergleiche bei der isolierten Übung die Quelle und die Restore-App. In der Quelle stehen Keks A und Keks B. Keks A war zur Sicherung bereits gespeichert und erscheint im wiederhergestellten HTML mit Menge `42` und Produktionsdatum. Keks B entstand erst nach dem Dump. Sein Fehlen in der Restore-App belegt den richtigen Datenbankanschluss. Entferne den Prüfcontainer nach der Abnahme mit `docker rm -f "$restore_app"`. Die gesonderte Datenbank bleibt für die vereinbarte Aufbewahrung und spätere freigegebene Bereinigung erhalten.
 
+Verwende auf dem Zielhost mit Docker 27 die in der [Betriebsdokumentation](operations.md#zielhost-mit-docker-27) beschriebenen Compose-Dateien. Starte die Restore-App zusätzlich mit `compose.host.task.yaml` und ohne `-p`. Prüfe das HTML mit `docker exec "$restore_app" curl -fsS http://127.0.0.1/` innerhalb des Restore-Containers. Der reguläre App-Container bleibt am ursprünglichen Datenbankanschluss.
+
 ```bash
 bats tests/infrastructure/backup.bats
 COOKIECRAFT_IMAGE=cookiecraft:local bats tests/infrastructure/restore-app.bats

@@ -19,7 +19,7 @@ Der GitHub-Workflow ist das CI-Konzept für den Prüfstand. Veröffentlichung un
 
 ## Start und Update
 
-Verwende einen eigenen Compose-Projektnamen und eine geschützte Laufzeitdatei mit Modus `0600` außerhalb des Checkouts. Setze dort `APP_KEY`, `APP_URL` auf die freigegebene HTTPS-Domain, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` und `ADMIN_MAIL` für das interne Postfach. Der App-Port liegt auf Loopback. Halte den Schlüssel bei Imagewechseln stabil. Behalte das Datenvolume beim Wechsel.
+Verwende einen eigenen Compose-Projektnamen und eine geschützte Laufzeitdatei mit Modus `0600` außerhalb des Checkouts. Setze dort `APP_KEY`, `APP_URL` auf die freigegebene HTTPS-Domain, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` und `ADMIN_MAIL` für das interne Postfach. Halte den Schlüssel bei Imagewechseln stabil. Behalte das Datenvolume beim Wechsel.
 
 1. Prüfe den bisherigen Zielzustand, bestehende Listener und den Zugriff auf Docker. Sichere die vorhandene Projekt- und Proxy-Konfiguration geschützt. Halte die bisherige Image-ID fest.
 2. Sichere bei bestehender Datenbank mit [backup.md](backup.md) und prüfe den Restore in einer separaten Datenbank. Falls eine Migration das alte Image inkompatibel macht, plane das Wartungsfenster und den Umgang mit Änderungen seit dem Dump. Bei Erstinstallation protokolliere die leere Datenbank.
@@ -27,6 +27,22 @@ Verwende einen eigenen Compose-Projektnamen und eine geschützte Laufzeitdatei m
 4. Prüfe `./scripts/check-http.sh http://127.0.0.1:8080` und die öffentliche HTTPS-Abnahme mit dem vereinbarten Zugang. Der Wechsel ist erst nach erfolgreicher Zielprüfung abgeschlossen.
 
 Wenn das neue Image fehlschlägt und beide Images zum aktuellen Schema passen, setze die vorherige Image-Referenz zurück und stelle den vorherigen Proxy-Zustand wieder her. Prüfe die alte App erneut. Wenn die Migration inkompatibel war, halte Schreibzugriffe an, stelle den geprüften Dump in einer getrennten Datenbank wieder her und schalte nach einer Vorprüfung auf das alte Image und diese Datenbank um. Änderungen seit dem Dump brauchen eine eigene Entscheidung des Teams. Bei Erstinstallation kann der Betreiber die Freischaltung zurücknehmen und das Volume zur Untersuchung behalten.
+
+### Zielhost mit Docker 27
+
+Auf diesem Host ergänzt [compose.host.yaml](../compose.host.yaml) die Basisdatei. Dadurch entfallen die Container-Portfreigaben. Nginx erreicht die App auf `172.30.177.2:80`. Mailpit ist vom Host unter `172.30.177.3:8025` erreichbar. Der App-Container vertraut dem Bridge-Gateway `172.30.177.1` für Proxy-Header. Prüfe vor dem Start, dass das Subnetz frei ist. Docker-Versionen vor 28 können Loopback-Freigaben für Rechner im selben Layer-2-Netz erreichbar machen. [Docker-Portfreigaben](https://docs.docker.com/engine/network/port-publishing/)
+
+Setze auf dem Host im Projektverzeichnis `COMPOSE_PROJECT_NAME=cookiecraft`, `COMPOSE_FILE=compose.yaml:compose.host.yaml` und `COMPOSE_ENV_FILES=/var/lib/cookiecraft/runtime.env`. Prüfe das Projekt mit `docker compose config --quiet`. Für Migrationen und einmalige Prüfungen verwende den zusätzlichen Modus mit [compose.host.task.yaml](../compose.host.task.yaml). Das lässt die feste Web-Adresse für den laufenden App-Container frei. Compose 2.29.1 unterstützt bei `run` keinen `--pull`-Schalter. Der Host-Modus setzt die Pull-Richtlinie auf `never` und entfernt die Build-Konfiguration der App.
+
+```bash
+docker compose up -d --wait db mailpit
+COMPOSE_FILE=compose.yaml:compose.host.yaml:compose.host.task.yaml \
+    docker compose run -T --rm --no-deps app php artisan migrate --force --no-interaction
+docker compose up -d --no-deps --no-build --wait app
+./scripts/check-http.sh http://172.30.177.2
+```
+
+Mailpit kann bei Bedarf über einen lokalen SSH-Tunnel zum internen Ziel `172.30.177.3:8025` aufgerufen werden. Der Host-VHost verwendet den privaten App-Port und den Teamzugang ausschließlich über HTTPS.
 
 ## Host-Nginx und TLS
 
