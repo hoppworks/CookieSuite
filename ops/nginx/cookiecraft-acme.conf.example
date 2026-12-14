@@ -1,0 +1,17 @@
+# Replace cookiecraft.example.test with the approved hostname before installation.
+# Use this vhost for the initial certificate request, then replace it with the TLS vhost.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name cookiecraft.example.test;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 404;
+    }
+}
