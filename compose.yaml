@@ -1,0 +1,75 @@
+x-logging: &bounded-logs
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  app:
+    image: ${COOKIECRAFT_IMAGE:-cookiecraft:local}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      APP_URL: ${APP_URL:-http://127.0.0.1:8080}
+      APP_KEY: ${APP_KEY:?Set APP_KEY}
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: '5432'
+      DB_DATABASE: ${POSTGRES_DB:?Set POSTGRES_DB}
+      DB_USERNAME: ${POSTGRES_USER:?Set POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      ADMIN_MAIL: ${ADMIN_MAIL:?Set ADMIN_MAIL}
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: '1025'
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-cookies@example.test}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      LOG_CHANNEL: stderr
+    ports:
+      - '127.0.0.1:${APP_PORT:-8080}:80'
+    networks: [default, web]
+    logging: *bounded-logs
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Check TCP: the temporary initialization server accepts only local sockets.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    logging: *bounded-logs
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    environment:
+      # Keep the inbox local with no relay or forwarding configuration.
+      MP_DISABLE_VERSION_CHECK: 'true'
+    ports:
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
+    networks: [web]
+    logging: *bounded-logs
+
+volumes:
+  postgres-data:
+
+networks:
+  default:
+    internal: true
+  # Host Nginx and local inbox viewers reach only loopback-published ports.
+  web:
