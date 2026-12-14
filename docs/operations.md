@@ -42,7 +42,9 @@ docker compose up -d --no-deps --no-build --wait app
 ./scripts/check-http.sh http://172.30.177.2
 ```
 
-Mailpit kann bei Bedarf über einen lokalen SSH-Tunnel zum internen Ziel `172.30.177.3:8025` aufgerufen werden. Der Host-VHost verwendet den privaten App-Port und den Teamzugang ausschließlich über HTTPS.
+Mailpit kann bei Bedarf über einen lokalen SSH-Tunnel zum internen Ziel `172.30.177.3:8025` aufgerufen werden. Der Host-VHost verwendet den privaten App-Port und den Teamzugang ausschließlich über HTTPS. Auf dem Ziel liegt der ACME-Webroot unter `/var/www/cookiecraft-acme`. Der Certbot-Deploy-Hook prüft die Nginx-Konfiguration und lädt sie nach Erneuerung dieses Zertifikats neu.
+
+Für diese Erstinstallation liegt der Rückweg in `/srv/cookiecraft/rollback-target.sh`. Das Argument `web` nimmt den VHost aus der aktiven Konfiguration. `app` stoppt das Compose-Projekt bei erhaltenem Volume. `backup` nimmt den Projekt-Cronjob aus dem Zeitplan. Der Nachtlauf startet auf dem Ziel um 02:15 Uhr UTC. Backup- und Frischemeldungen liegen in `/var/log/cookiecraft/backup.log`.
 
 ## Host-Nginx und TLS
 
